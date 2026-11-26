@@ -25,22 +25,32 @@ const API_BASE = (
 const LS_SEDE = "farmascan.sede";
 const ID_ESCANER = "farmascan-reader";
 
+// La API documentada expresa el inventario en "cajas".
+const UNIDAD_STOCK = "cajas";
+
 /**
  * SERVICIO DE INVENTARIO — AJUSTA AQUÍ SI TU BACKEND DIFIERE
  * ----------------------------------------------------------
- * La app asume `GET /api/inventario/` con filas tipo:
- *   { id, sede, medicamento, cantidad }
+ * La API real expone el inventario en `GET /api/almacen/` con filas tipo:
+ *   {
+ *     id, sede, sede_nombre,
+ *     medicamento, medicamento_nombre,
+ *     cajas
+ *   }
  * Si tu API usa otra ruta o nombres de campo, solo modifica este objeto.
  *
- * - rutaGlobal: endpoint que devuelve el inventario de TODAS las sedes.
- * - rutaPorSede: respaldo si el endpoint global no existe.
- * - camposStock: se usa el primer campo numérico que exista.
+ * - rutaGlobal: endpoint que devuelve el almacén de TODAS las sedes.
+ * - rutaPorSede: opcional. La API documentada NO tiene endpoint por sede;
+ *   déjalo en null. Si algún día agregas `/api/sedes/<id>/inventario/`,
+ *   asigna aquí la función y se usará como respaldo.
+ * - camposStock: se usa el primer campo numérico que exista ("cajas").
  * - campoSede / campoMedicamento: aceptan id plano u objeto anidado.
  */
 const INVENTARIO = {
-  rutaGlobal: () => `${API_BASE}/inventario/`,
-  rutaPorSede: (sedeId) => `${API_BASE}/sedes/${sedeId}/inventario/`,
+  rutaGlobal: () => `${API_BASE}/almacen/`,
+  rutaPorSede: null,
   camposStock: [
+    "cajas",
     "cantidad",
     "stock",
     "existencia",
@@ -141,7 +151,14 @@ const api = {
   receta: (id) => pedirJson(`${API_BASE}/recetas/${id}/`),
   medicamentos: () => pedirJson(`${API_BASE}/medicamentos/`),
   inventarioGlobal: () => pedirJson(INVENTARIO.rutaGlobal()),
-  inventarioSede: (sedeId) => pedirJson(INVENTARIO.rutaPorSede(sedeId)),
+  inventarioSede: (sedeId) => {
+    if (!INVENTARIO.rutaPorSede) {
+      return Promise.reject(
+        new Error("La API no expone un endpoint de inventario por sede.")
+      );
+    }
+    return pedirJson(INVENTARIO.rutaPorSede(sedeId));
+  },
 };
 
 /**
@@ -198,7 +215,7 @@ async function obtenerInventarioCompleto(sedes) {
   try {
     return normalizarFilasInventario(await api.inventarioGlobal());
   } catch (errorGlobal) {
-    if (!sedes.length) throw errorGlobal;
+    if (!INVENTARIO.rutaPorSede || !sedes.length) throw errorGlobal;
 
     const respuestas = await Promise.allSettled(
       sedes.map((sede) => api.inventarioSede(sede.id))
@@ -728,7 +745,7 @@ function PanelSede({
               <span className="font-semibold text-slate-200">
                 {unidades.toLocaleString("es-CO")}
               </span>{" "}
-              unidades en esta sede
+              {UNIDAD_STOCK} en esta sede
             </span>
           )}
         </span>
@@ -1424,7 +1441,7 @@ function ModalOtrasSedes({ datos, onCerrar }) {
               {nombre}
             </h2>
             <p className="text-xs text-slate-400">
-              Requiere {requerido} {requerido === 1 ? "unidad" : "unidades"}
+              Requiere {requerido}
             </p>
           </div>
 
@@ -2138,9 +2155,9 @@ export default function App() {
               No se pudo cargar el inventario. El semáforo de stock se mostrará
               como «sin verificar». Revisa la ruta{" "}
               <code className="rounded bg-black/30 px-1.5 py-0.5 text-[11px]">
-                /api/inventario/
+                /api/almacen/
               </code>{" "}
-              o el endpoint por sede en la configuración del componente.
+              en la configuración del componente.
             </p>
             <button
               type="button"

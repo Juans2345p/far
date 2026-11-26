@@ -42,25 +42,25 @@ También puedes sobreescribirla sin tocar el código, antes de cargar la app
 
 Endpoints consumidos:
 
-| Método | Ruta                         | Uso                                  |
-| ------ | ---------------------------- | ------------------------------------ |
-| GET    | `/api/sedes/`                | Selector de sede                     |
-| GET    | `/api/recetas/<id>/`         | Detalle de la receta                 |
-| GET    | `/api/inventario/`           | Stock de todas las sedes             |
-| GET    | `/api/sedes/<id>/inventario/`| Respaldo si no existe el global      |
+| Método | Ruta                 | Uso                                |
+| ------ | -------------------- | ---------------------------------- |
+| GET    | `/api/sedes/`        | Selector de sede                   |
+| GET    | `/api/recetas/<id>/` | Detalle de la receta               |
+| GET    | `/api/almacen/`      | Inventario (`cajas`) de las sedes  |
 
 El backend debe permitir CORS (`*`).
 
 ### Ajustar el inventario
 
-Si tu API usa otra ruta o nombres de campo, modifica únicamente el objeto
-`INVENTARIO` en `src/App.jsx`:
+La API real expone el almacén en `/api/almacen/` y el stock en el campo
+`cajas`. Si tu API usa otra ruta o nombres de campo, modifica únicamente el
+objeto `INVENTARIO` en `src/App.jsx`:
 
 ```js
 const INVENTARIO = {
-  rutaGlobal: () => `${API_BASE}/inventario/`,
-  rutaPorSede: (sedeId) => `${API_BASE}/sedes/${sedeId}/inventario/`,
-  camposStock: ["cantidad", "stock", "existencia", "disponible"],
+  rutaGlobal: () => `${API_BASE}/almacen/`,
+  rutaPorSede: null, // La API documentada no tiene endpoint por sede
+  camposStock: ["cajas", "cantidad", "stock", "existencia", "disponible"],
   campoSede: ["sede", "sede_id"],
   campoMedicamento: ["medicamento", "medicamento_id"],
   campoNombre: ["medicamento_nombre", "nombre"],
@@ -68,7 +68,8 @@ const INVENTARIO = {
 ```
 
 Se aceptan ids planos (`"sede": 1`) u objetos anidados (`"sede": { "id": 1 }`).
-Si el endpoint global falla, la app consulta automáticamente cada sede.
+Si algún día agregas un endpoint de inventario por sede, asigna la función a
+`rutaPorSede` y se usará como respaldo cuando falle el endpoint global.
 
 ## 3. QR aceptados
 
